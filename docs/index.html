@@ -102,6 +102,10 @@ progress{width:min(21vw,15rem);accent-color:var(--lime);height:.5rem}
 .epoch-inspector label{display:flex;justify-content:space-between;gap:.7rem;font-size:.85em}
 .epoch-inspector ol{font-size:.84em;margin:.15rem 0 .55rem}
 .epoch-inspector input[type=range]{margin:.3rem 0}
+.neuron-diagram{margin:1rem 0 1.35rem}
+.neuron-diagram canvas{width:100%;max-width:1040px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:.8rem;print-color-adjust:exact}
+.neuron-diagram figcaption{font-size:.8em;margin-top:.6rem;color:var(--muted)}
+@media(max-width:650px){.neuron-diagram canvas{max-width:390px}}
 </style>
 </head>
 <body>
@@ -110,7 +114,10 @@ progress{width:min(21vw,15rem);accent-color:var(--lime);height:.5rem}
 <div class="cover-grid"><div><p class="lead">¿Cuánto vale una casa de 120 m²?</p><p>Calcula una predicción, mide su error y observa cómo cambian los pesos al entrenar la red.</p><p class="mini">Aprendizaje automático · Clase y laboratorio</p></div><div class="cover-art"><canvas id="covernet" width="560" height="340" role="img" aria-label="Tres entradas conectadas a dos neuronas ocultas que alimentan una salida"></canvas><div class="legend"><span>Características</span><span>Capas ocultas</span><span>Precio</span></div></div></div></section><section class="slide" id="s2" aria-labelledby="t2" hidden><header><span class="chapter">FUNDAMENTOS</span><h2 id="t2" tabindex="-1">Dos decisiones de negocio</h2></header>
 <div class="pair"><article><small>INMOBILIARIA</small><h3>Estimar el precio de venta</h3><p><b>Una fila</b> por vivienda vendida. Entradas disponibles al valorar: área, habitaciones, antigüedad y distancia. Objetivo: precio final en millones de CRC.</p><p><b>Decisión</b> · Orientar el precio inicial de publicación. Comparar contra una regresión lineal y revisar el error por zona y rango de precio.</p></article><article><small>LOGÍSTICA</small><h3>Estimar minutos de entrega</h3><p><b>Una fila</b> por entrega. Entradas al despachar: distancia, paradas previstas, tráfico, lluvia prevista y peso. Objetivo: minutos reales.</p><p><b>Decisión</b> · Definir una promesa de entrega. Revisar el MAE y la frecuencia con que se subestima el tiempo en horas pico. Para datos históricos reales, evaluar con fechas posteriores.</p></article></div><p class="callout">En ambos casos, la salida es un valor numérico continuo. Los conjuntos de esta clase son sintéticos.</p></section><section class="slide" id="s3" aria-labelledby="t3" hidden><header><span class="chapter">FUNDAMENTOS</span><h2 id="t3" tabindex="-1">Del perceptrón a la neurona</h2></header>
 <p class="lead">Cada conexión multiplica una entrada por un peso. El sesgo desplaza la suma antes de aplicar la activación.</p>
-<div class="flow"><div><small>ENTRADAS</small><b>x₁, x₂, …, xₙ</b></div><i>→</i><div><small>SUMA PONDERADA</small><b>z = Σ wᵢxᵢ + b</b></div><i>→</i><div><small>ACTIVACIÓN</small><b>a = f(z)</b></div></div>
+<figure class="neuron-diagram">
+<canvas id="neuronComponents" width="1040" height="300" role="img" aria-label="Las entradas x uno, x dos y x ene llegan por conexiones con pesos al sumador. El sesgo también entra al sumador. La suma z pasa a la función de activación y produce la salida."></canvas>
+<figcaption><b>Ejemplo con una entrada.</b> Una casa de 3 habitaciones, con peso 5 y sesgo 25, produce una suma de 40. La activación identidad conserva el 40 y la salida es un precio de ₡40 millones. <a href="https://ve.scielo.org/scielo.php?pid=S1316-48212023000100051&amp;script=sci_arttext">Referencia visual · SciELO, figura 1</a></figcaption>
+</figure>
 <div class="pair"><article><h3>Perceptrón clásico</h3><p>Aplica un escalón. Devuelve 1 si z ≥ 0 y 0 si z &lt; 0. Su salida es una decisión binaria.</p></article><article><h3>Neurona en una red de regresión</h3><p>Conserva la suma ponderada. Una unidad oculta puede aplicar ReLU y la salida final puede usar identidad para devolver un precio continuo.</p></article></div></section><section class="slide" id="s4" aria-labelledby="t4" hidden><header><span class="chapter">SIMULACIÓN</span><h2 id="t4" tabindex="-1">Una neurona para estimar el precio</h2></header>
 <p class="lead">¿Cuánto estima la red para una casa si solo conoce su número de habitaciones?</p>
 <div class="sim one"><aside>
@@ -681,6 +688,66 @@ function resetStopping() {
 byId('stopReset').addEventListener('click',resetStopping);
 byId('stopPatience').addEventListener('change',resetStopping);
 renderStopping();
+const neuronLayout=matchMedia('(max-width: 650px)');
+function drawNeuronComponents() {
+  const canvas=byId('neuronComponents'), ctx=canvas.getContext('2d');
+  const mobile=neuronLayout.matches;
+  canvas.width=mobile?390:1040;
+  canvas.height=mobile?515:300;
+  const aqua='#75ead5', ink='#f6f2e9', lime='#d8fa78', muted='#bdd0d4';
+  function arrow(x,y,endX,endY,color=aqua) {
+    line(ctx,x,y,endX,endY,color,2.5);
+    const angle=Math.atan2(endY-y,endX-x);
+    ctx.beginPath();ctx.moveTo(endX,endY);
+    for (const turn of [-.5,.5]) ctx.lineTo(endX-10*Math.cos(angle+turn),endY-10*Math.sin(angle+turn));
+    ctx.closePath();ctx.fillStyle=color;ctx.fill();
+  }
+  function node(x,y,r,symbol,color) {
+    ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);
+    ctx.fillStyle='#0e1921';ctx.fill();
+    ctx.lineWidth=2.5;ctx.strokeStyle=color;ctx.stroke();
+    label(ctx,symbol,x,y,color,r>30?34:22);
+  }
+  const sum=mobile?[195,223]:[424,147];
+  const activation=mobile?[195,356]:[666,147];
+  const output=mobile?[195,471]:[922,147];
+  const inputs=mobile?[[48,64],[146,64],[244,64],[342,64]]:[[102,68],[102,147],[102,226],[424,48]];
+  const ports=mobile?[[164,200],[184,185],[206,185],[226,200]]:[[390,127],[384,147],[390,167],[424,106]];
+  const inputNames=['x₁','x₂','xₙ','b'];
+  const weights=['w₁','w₂','wₙ','sesgo'];
+  inputs.forEach(([x,y],i)=>{
+    const [ex,ey]=ports[i];
+    const angle=Math.atan2(ey-y,ex-x);
+    arrow(x+23*Math.cos(angle),y+23*Math.sin(angle),ex,ey);
+    node(x,y,21,inputNames[i],aqua);
+    if (mobile) label(ctx,weights[i],x,105,muted,17);
+    else if(i<3) label(ctx,weights[i],219,y+(.46*(ey-y))-13,muted,18);
+    else label(ctx,'Sesgo',468,48,muted,17);
+  });
+  if(mobile) {
+    arrow(195,263,195,312);
+    label(ctx,'z',216,289,muted,19);
+    arrow(195,395,195,442,lime);
+    label(ctx,'Entradas',151,25,ink,20);
+    label(ctx,'Sumador',260,225,ink,19,'left');
+    label(ctx,'Activación',249,356,ink,19,'left');
+    label(ctx,'Salida',235,472,ink,19,'left');
+  } else {
+    arrow(465,147,624,147);
+    label(ctx,'z = Σ wᵢxᵢ + b',544,123,muted,18);
+    arrow(707,147,891,147,lime);
+    label(ctx,'ŷ = f(z)',799,123,lime,19);
+    label(ctx,'Entradas',102,271,ink,20);
+    label(ctx,'Sumador',424,225,ink,20);
+    label(ctx,'Función de activación',666,225,ink,20);
+    label(ctx,'Salida',922,225,ink,20);
+  }
+  node(...sum,38,'Σ',aqua);
+  node(...activation,38,'f',aqua);
+  node(...output,28,'ŷ',lime);
+}
+neuronLayout.addEventListener('change',drawNeuronComponents);
+drawNeuronComponents();
 </script>
 </body>
 </html>
