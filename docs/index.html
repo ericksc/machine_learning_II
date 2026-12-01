@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Redes neuronales para regresión</title>
+<style>
+:root{color-scheme:dark;--ink:#f6f2e9;--muted:#b5c5c9;--lime:#d8fa78;--aqua:#75ead5;--line:#32464b;--panel:#14252d;--bg:#0e1921}
+*{box-sizing:border-box}
+body{display:flex;flex-direction:column;min-height:100dvh;margin:0;background:var(--bg);color:var(--ink);font:clamp(1rem,1.35vw,1.27rem)/1.48 'Segoe UI',system-ui,sans-serif}
+a{color:var(--aqua);text-underline-offset:.2em}
+button,select{font:inherit}
+:focus-visible{outline:2px solid var(--aqua);outline-offset:4px}
+.top,.nav{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem clamp(1rem,4vw,4rem);background:#101e26}
+.top{border-bottom:1px solid var(--line);font-size:.85rem;font-weight:650;letter-spacing:.06em}
+.top select{max-width:min(49vw,31rem);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:.4rem;padding:.45rem}
+main{flex:1;background:radial-gradient(ellipse at 94% 10%,#1a3037,transparent 51%)}
+.slide{max-width:1480px;margin:auto;padding:clamp(1.35rem,2.6vw,2.65rem) clamp(1rem,5vw,5.5rem)}
+.slide[hidden]{display:none}
+header{margin-bottom:clamp(1rem,2.6vw,2.2rem)}
+.chapter,small{color:var(--aqua);font-size:.70rem;font-weight:750;letter-spacing:.12em}
+h1,h2,h3,p{margin:0 0 .65em}
+h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.048em;line-height:1.02}
+h1{font-size:clamp(3.35rem,7.7vw,7.5rem);margin:.12em 0 .2em}
+h2{font-size:clamp(2.4rem,5.25vw,5rem);margin:.15em 0 0}
+h3{font-size:1.19em;line-height:1.2}
+em{color:var(--lime);font-weight:400}
+p,li{color:var(--muted)}
+b,strong{color:var(--ink)}
+.lead{font-size:clamp(1.2rem,2.25vw,1.8rem);max-width:47em;color:var(--ink)}
+.mini{font-size:.83em}
+.cover-grid,.pair,.sim{display:grid;gap:clamp(1rem,3vw,3rem);grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.cover-grid{grid-template-columns:1fr 1.12fr;margin-top:2rem;align-items:center}
+.cover-art{background:#12242c;border:1px solid var(--line);border-radius:1.2rem;max-width:550px;padding:.65rem 1rem 1.2rem}
+.legend{display:flex;justify-content:space-around;gap:.5rem;color:var(--muted);font-size:.78em}
+.pair article{border-top:1px solid var(--line);padding-top:1.05rem}
+.pair article small{display:block;margin-bottom:.6rem}
+.callout{margin:1rem 0 0;border-left:3px solid var(--lime);background:#1b2c32;padding:.72rem 1rem;color:var(--ink)}
+.flow{display:flex;gap:.75rem;align-items:center;margin:1.2rem 0 1.5rem}
+.flow div{flex:1;background:var(--panel);border:1px solid var(--line);padding:.8rem 1rem;text-align:center;border-radius:.6rem}
+.flow small,.flow b{display:block}
+.flow i{color:var(--lime);font-style:normal}
+.activations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.85rem}
+.activations article{background:var(--panel);border:1px solid var(--line);border-radius:.75rem;padding:.78rem 1rem}
+.loss{grid-template-columns:repeat(3,minmax(0,1fr))}
+.eq,code{font-family:Consolas,monospace;color:var(--lime);font-size:.88em}
+.eq{line-height:1.65} :not(pre)>code{overflow-wrap:anywhere}
+.metric{font:clamp(3rem,7vw,6rem)/1 Georgia,serif;color:var(--lime)}
+pre{margin:.7rem 0 1rem;padding:1rem;background:#0a141a;border:1px solid var(--line);border-radius:.65rem;overflow:auto;color:var(--aqua);font-size:clamp(.76rem,1.14vw,1rem);line-height:1.42}
+pre code{color:inherit;font-size:inherit}
+canvas{display:block;width:100%;height:auto}
+.sim{grid-template-columns:minmax(235px,1fr) minmax(0,2fr);gap:1.4rem}
+#simnet,#lossPlot{max-width:670px;margin-inline:auto} .slide :is(h1,h2):focus{outline:none} .sim aside{padding:1rem 1.2rem;background:var(--panel);border:1px solid var(--line);border-radius:.7rem}
+.sim label{display:flex;justify-content:space-between;gap:1rem;font-weight:600;font-size:.92em}
+output{color:var(--lime)}
+input[type=range]{width:100%;accent-color:var(--lime);margin:.45rem 0 .85rem}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem}
+button{cursor:pointer;border:1px solid transparent;border-radius:.45rem;font-size:.83em;font-weight:700;padding:.56rem .86rem;color:#12211b;background:var(--lime)}
+button.secondary{background:var(--panel);border-color:#607779;color:var(--ink)}
+button:disabled{opacity:.47;cursor:default}
+.stats{display:grid;grid-template-columns:1.2fr 1fr .55fr;gap:.55rem;margin:.3rem 0 .55rem}
+.stats div{padding:.5rem .7rem;border-top:1px solid var(--line);background:var(--panel)}
+.stats b{display:block;color:var(--lime);font-size:1.5em;line-height:1.1}
+.stats small{font-size:.61rem}
+.sim .eq{overflow-wrap:anywhere;margin-bottom:.38rem}
+.signal{color:var(--aqua);text-align:center;margin-top:-.75rem}
+ol,ul{padding-left:1.36em}li{margin:.36em 0}
+table{border-collapse:collapse;width:100%;font-size:.92em;margin-bottom:.95rem}
+th,td{text-align:left;padding:.38rem .5rem;border-bottom:1px solid var(--line)}
+th:last-child,td:last-child{text-align:right}
+.nav{position:sticky;bottom:0;border-top:1px solid var(--line);z-index:1}
+.nav div{display:flex;align-items:center;gap:.65rem}
+progress{width:min(21vw,15rem);accent-color:var(--lime);height:.5rem}
+#count{font-variant-numeric:tabular-nums;font-size:.83rem;color:var(--muted)}
+@media(max-width:720px){.cover-grid,.pair,.sim{grid-template-columns:minmax(0,1fr)}.activations{grid-template-columns:repeat(2,minmax(0,1fr))}.loss{grid-template-columns:1fr}.flow{gap:.25rem}.flow div{padding:.42rem .28rem}.flow b{font-size:.85rem}.flow small{font-size:.56rem}.top,.nav{padding:.7rem}.nav div{gap:.38rem}.top span{max-width:14ch}.cover-grid{margin-top:0}.slide{padding-bottom:1.2rem}}
+@media print{:root{color-scheme:light;--ink:#13242b;--muted:#34464c;--lime:#315203;--aqua:#086357;--line:#bdc8c5;--panel:#edf3f0;--bg:white}body{font-size:12pt}main,.callout,.cover-art,pre{background:white}.top,.nav,.actions{display:none}.slide,.slide[hidden]{display:block;break-after:page;padding:.4in}.slide:last-child{break-after:auto}h1{font-size:52pt}h2{font-size:36pt}}
+.one select{display:block;width:100%;margin:.45rem 0 .9rem;padding:.42rem;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:.4rem}.one .actions{margin:.75rem 0}.one .flow{margin-top:0;margin-bottom:.55rem}.one .flow div{padding:.4rem}.one .eq{font-size:.76em}#onePlot{max-width:740px;margin-inline:auto}
+.loss-lab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem 2.5rem}
+.loss-lab article{border-top:2px solid var(--aqua);padding-top:.85rem}
+.loss-lab article+article{border-color:var(--lime)}
+.loss-total{border-block:1px solid var(--line);margin-top:1rem;padding:.8rem 0 .25rem}
+.loss-total .eq{font-size:1em}
+#trialMath{margin-top:1rem}
+@media(max-width:600px){.loss-lab{grid-template-columns:1fr}}
+.price-compare{border-block:1px solid var(--line);padding:.55rem 0;margin-bottom:.65rem;font-size:.9em}
+.price-compare header{display:flex;align-items:baseline;justify-content:space-between;gap:.7rem;margin:0 0 .3rem}
+.price-compare h3{margin:0;font-size:1em}.price-compare header span{font-size:.8em;white-space:nowrap;color:var(--muted)}
+.price-row{display:grid;grid-template-columns:minmax(8rem,10rem) minmax(1.7rem,1fr) 4.4ch;align-items:center;gap:.55rem;margin:.22rem 0}
+.price-row b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.price-track{height:.55rem;background:var(--line);border-radius:.3rem;overflow:hidden}
+.price-track span{display:block;height:100%;background:var(--aqua)}
+#onePredBar{background:var(--lime)}
+#oneGap{margin:.35rem 0 0}
+@media print{.price-track{print-color-adjust:exact}}
+.epoch-figure{margin:.85rem 0 .7rem;padding:.7rem 0 .15rem;border-block:1px solid var(--line)}
+.epoch-figure figcaption{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.3rem .9rem}
+.epoch-figure figcaption span{color:var(--muted);font-size:.76em}
+.epoch-key{display:inline-block;width:.9em;border-top:2px solid #ffbf9b;vertical-align:middle;margin:0 .25em 0 .45em}
+.target-key{border-top:2px dashed var(--aqua)}.prediction-key{border-color:var(--lime)}
+#oneEpochPlot{max-width:760px;margin-inline:auto}
+.epoch-inspector{border-left:3px solid var(--aqua);padding:.65rem 1rem;margin:.8rem 0;background:var(--panel)}
+.epoch-inspector h3{margin-bottom:.35rem}
+.epoch-inspector label{display:flex;justify-content:space-between;gap:.7rem;font-size:.85em}
+.epoch-inspector ol{font-size:.84em;margin:.15rem 0 .55rem}
+.epoch-inspector input[type=range]{margin:.3rem 0}
+</style>
+</head>
+<body>
+<div class="top"><span>APRENDIZAJE AUTOMÁTICO</span><select id="index" aria-label="Ir a una diapositiva"><option value="0">01 · Redes neuronales para regresión</option><option value="1">02 · Dos decisiones de negocio</option><option value="2">03 · Del perceptrón a la neurona</option><option value="3">04 · Una neurona para estimar el precio</option><option value="4">05 · La activación da forma a la respuesta</option><option value="5">06 · Cómo se calcula un precio</option><option value="6">07 · Calcula la pérdida con dos casas</option><option value="7">08 · Cómo aprende la red de su error</option><option value="8">09 · Laboratorio interactivo</option><option value="9">10 · Keras · Datos y arquitectura</option><option value="10">11 · Keras · Entrenar y validar</option><option value="11">12 · Keras · Evaluar y predecir</option><option value="12">13 · Orange · Regresión sin escribir código</option><option value="13">14 · Prueba corta II</option><option value="14">15 · Materiales de clase</option><option value="15">16 · Práctica grupal · Buscar datos y aplicar regresión</option><option value="16">17 · ¿Qué optimizador conviene probar?</option><option value="17">18 · EarlyStopping en acción</option></select></div>
+<main><section class="slide cover" id="s1" aria-labelledby="t1" ><header><span class="chapter">FUNDAMENTOS</span><h1 id="t1" tabindex="-1">Redes neuronales<br>para <em>regresión</em></h1></header>
+<div class="cover-grid"><div><p class="lead">¿Cuánto vale una casa de 120 m²?</p><p>Calcula una predicción, mide su error y observa cómo cambian los pesos al entrenar la red.</p><p class="mini">Aprendizaje automático · Clase y laboratorio</p></div><div class="cover-art"><canvas id="covernet" width="560" height="340" role="img" aria-label="Tres entradas conectadas a dos neuronas ocultas que alimentan una salida"></canvas><div class="legend"><span>Características</span><span>Capas ocultas</span><span>Precio</span></div></div></div></section><section class="slide" id="s2" aria-labelledby="t2" hidden><header><span class="chapter">FUNDAMENTOS</span><h2 id="t2" tabindex="-1">Dos decisiones de negocio</h2></header>
+<div class="pair"><article><small>INMOBILIARIA</small><h3>Estimar el precio de venta</h3><p><b>Una fila</b> por vivienda vendida. Entradas disponibles al valorar: área, habitaciones, antigüedad y distancia. Objetivo: precio final en millones de CRC.</p><p><b>Decisión</b> · Orientar el precio inicial de publicación. Comparar contra una regresión lineal y revisar el error por zona y rango de precio.</p></article><article><small>LOGÍSTICA</small><h3>Estimar minutos de entrega</h3><p><b>Una fila</b> por entrega. Entradas al despachar: distancia, paradas previstas, tráfico, lluvia prevista y peso. Objetivo: minutos reales.</p><p><b>Decisión</b> · Definir una promesa de entrega. Revisar el MAE y la frecuencia con que se subestima el tiempo en horas pico. Para datos históricos reales, evaluar con fechas posteriores.</p></article></div><p class="callout">En ambos casos, la salida es un valor numérico continuo. Los conjuntos de esta clase son sintéticos.</p></section><section class="slide" id="s3" aria-labelledby="t3" hidden><header><span class="chapter">FUNDAMENTOS</span><h2 id="t3" tabindex="-1">Del perceptrón a la neurona</h2></header>
+<p class="lead">Cada conexión multiplica una entrada por un peso. El sesgo desplaza la suma antes de aplicar la activación.</p>
+<div class="flow"><div><small>ENTRADAS</small><b>x₁, x₂, …, xₙ</b></div><i>→</i><div><small>SUMA PONDERADA</small><b>z = Σ wᵢxᵢ + b</b></div><i>→</i><div><small>ACTIVACIÓN</small><b>a = f(z)</b></div></div>
+<div class="pair"><article><h3>Perceptrón clásico</h3><p>Aplica un escalón. Devuelve 1 si z ≥ 0 y 0 si z &lt; 0. Su salida es una decisión binaria.</p></article><article><h3>Neurona en una red de regresión</h3><p>Conserva la suma ponderada. Una unidad oculta puede aplicar ReLU y la salida final puede usar identidad para devolver un precio continuo.</p></article></div></section><section class="slide" id="s4" aria-labelledby="t4" hidden><header><span class="chapter">SIMULACIÓN</span><h2 id="t4" tabindex="-1">Una neurona para estimar el precio</h2></header>
+<p class="lead">¿Cuánto estima la red para una casa si solo conoce su número de habitaciones?</p>
+<div class="sim one"><aside>
+<label for="homeChoice">Selecciona una vivienda</label>
+<select id="homeChoice"><option value="0">1 habitación</option><option value="1">2 habitaciones</option><option value="2" selected>3 habitaciones</option><option value="3">4 habitaciones</option><option value="4">5 habitaciones</option></select>
+<p class="mini">Precios reales del ejemplo sintético: 42, 55, 68, 80 y 95 millones de CRC, respectivamente.</p>
+<div class="actions"><button id="oneStep">Avanzar 1 época</button><button id="oneRun">Entrenar 100 épocas</button><button id="oneReset" class="secondary">Reiniciar</button></div>
+<p class="mini">Cada época actualiza el peso y el sesgo una vez, usando los errores de las cinco viviendas. La tasa de aprendizaje es 0,05.</p>
+</aside><div>
+<div class="flow"><div><small>ENTRADA</small><b id="oneX"></b></div><i>→</i><div><small>NEURONA LINEAL</small><b>ŷ = wx + b</b></div><i>→</i><div><small>PRECIO ESTIMADO</small><b id="oneY"></b></div></div>
+<div class="price-compare">
+<header><h3>Predicción frente al precio real</h3><span>Época <b id="oneEpoch"></b></span></header>
+<div class="price-row"><span>Precio real (target)</span><div class="price-track" aria-hidden="true"><span id="oneRealBar"></span></div><b id="oneReal"></b></div>
+<div class="price-row"><span>Salida de la red</span><div class="price-track" aria-hidden="true"><span id="onePredBar"></span></div><b id="onePred"></b></div>
+<p id="oneGap" class="mini"></p>
+</div>
+<p id="oneMath" class="eq"></p><p id="oneBatch" class="eq"></p>
+<div class="epoch-inspector" role="region" aria-labelledby="epochInspectTitle">
+<h3 id="epochInspectTitle">Sigue las cuentas de una época</h3>
+<label for="inspectEpoch">Época que quieres revisar <output id="inspectEpochVal" for="inspectEpoch"></output></label>
+<input id="inspectEpoch" type="range" min="0" max="0" value="0" disabled>
+<ol id="epochSteps"></ol>
+<p class="mini">Para el sesgo, suma precio real menos predicción de las cinco casas. Para el peso, multiplica primero cada diferencia por sus habitaciones y luego suma. La simulación multiplica cada suma por 0,02. Las cuentas se muestran redondeadas.</p>
+</div>
+<figure class="epoch-figure">
+<figcaption><b>La misma casa, época por época</b><span><i class="epoch-key target-key"></i>Precio real <i class="epoch-key prediction-key"></i>Predicción <i class="epoch-key"></i>Error absoluto</span></figcaption>
+<canvas id="oneEpochPlot" width="760" height="260" role="img" aria-label="Predicción, precio real y error absoluto por época" aria-describedby="oneEpochSummary"></canvas>
+<p id="oneEpochSummary" class="mini"></p>
+</figure>
+<p class="mini">El error absoluto es la distancia entre la predicción y el precio real. Si la red se acerca al precio real, esa distancia baja. Al cuadrar la distancia de cada casa y promediar las cinco, obtienes la pérdida de entrenamiento de la gráfica siguiente.</p>
+<canvas id="onePlot" width="740" height="190" role="img" aria-label="Gráfica de la pérdida media por época"></canvas>
+</div></div>
+<p class="mini">Los dos precios están en millones de CRC. El error cuadrático corresponde a la vivienda seleccionada. La gráfica muestra el MSE de las cinco viviendas de entrenamiento.</p></section><section class="slide" id="s5" aria-labelledby="t5" hidden><header><span class="chapter">FUNDAMENTOS</span><h2 id="t5" tabindex="-1">La activación da forma a la respuesta</h2></header>
+<p class="lead">Las activaciones no lineales permiten que la red cambie de pendiente según las características de entrada.</p>
+<div class="activations">
+<article><canvas data-act="relu" width="240" height="150" role="img" aria-label="ReLU es cero a la izquierda del origen y crece linealmente a la derecha"></canvas><h3>ReLU</h3><code>max(0, z)</code><p>Opción habitual en capas ocultas.</p></article>
+<article><canvas data-act="sigmoid" width="240" height="150" role="img" aria-label="Sigmoide crece suavemente de cero a uno"></canvas><h3>Sigmoide</h3><code>1 / (1 + e⁻ᶻ)</code><p>Rango (0, 1). Útil en salidas binarias.</p></article>
+<article><canvas data-act="tanh" width="240" height="150" role="img" aria-label="Tangente hiperbólica crece suavemente de menos uno a uno"></canvas><h3>tanh</h3><code>tanh(z)</code><p>Rango (−1, 1). Centrada en cero.</p></article>
+<article><canvas data-act="linear" width="240" height="150" role="img" aria-label="Identidad es una recta que pasa por el origen"></canvas><h3>Identidad</h3><code>f(z) = z</code><p>Salida típica de regresión.</p></article></div><p class="callout">Si todas las capas son lineales, su composición equivale a una sola transformación afín.</p></section><section class="slide" id="s6" aria-labelledby="t6" hidden><header><span class="chapter">FUNDAMENTOS</span><h2 id="t6" tabindex="-1">Cómo se calcula un precio</h2></header>
+<div class="pair forward"><article><h3>De las entradas a las capas ocultas</h3>
+<p>Casa de 120 m², 3 habitaciones y 10 años. Reescalamos cada característica para el ejemplo manual: <b>x = (1,2 · 3 · 1)</b>, en el orden área ÷ 100, habitaciones y antigüedad ÷ 10.</p>
+<p class="eq">z₁ = 0,7(1,2) + 0,2(3) − 0,3(1) + 0,1 = 1,24<br>h₁ = ReLU(1,24) = 1,24</p>
+<p class="eq">z₂ = 0,3(1,2) − 0,1(3) + 0,4(1) − 0,2 = 0,26<br>h₂ = ReLU(0,26) = 0,26</p></article>
+<article><h3>De las capas ocultas a la salida</h3><p>Las neuronas ocultas transforman las entradas en valores intermedios aprendidos. La capa final usa esos valores y sus propios pesos.</p><p class="eq">ŷ = 28h₁ + 12h₂ + 24<br>ŷ = 28(1,24) + 12(0,26) + 24</p><strong class="metric">61,84</strong><p class="mini">millones de CRC · predicción</p></article></div></section><section class="slide" id="s7" aria-labelledby="t7" hidden><header><span class="chapter">FUNDAMENTOS</span><h2 id="t7" tabindex="-1">Calcula la pérdida con dos casas</h2></header>
+<p class="lead">Mueve las predicciones y compara lo que ocurre cuando la red se queda corta o se pasa del precio real.</p>
+<div class="loss-lab">
+<article><h3><label for="lossA">Casa de 3 habitaciones</label></h3><p>Precio real: <b>68</b> millones de CRC</p>
+<p>Predicción: <output id="lossAVal" for="lossA"></output> millones de CRC</p><input id="lossA" type="range" min="38" max="98" value="62">
+<p id="lossAMath" class="eq"></p></article>
+<article><h3><label for="lossB">Casa de 4 habitaciones</label></h3><p>Precio real: <b>80</b> millones de CRC</p>
+<p>Predicción: <output id="lossBVal" for="lossB"></output> millones de CRC</p><input id="lossB" type="range" min="50" max="110" value="82">
+<p id="lossBMath" class="eq"></p></article>
+</div>
+<div class="loss-total" aria-live="polite"><h3>Pérdida de las dos casas</h3><p id="lossMean" class="eq"></p><p id="lossAlternatives" class="mini"></p></div>
+<p class="callout"><b>Prueba 62 y 74.</b> Luego compara con 74 y 86. Cada casa falla por seis millones en ambos intentos. Al elevar al cuadrado, los errores de uno y otro signo cuentan por igual.</p></section><section class="slide" id="s8" aria-labelledby="t8" hidden><header><span class="chapter">FUNDAMENTOS</span><h2 id="t8" tabindex="-1">Cómo aprende la red de su error</h2></header>
+<p class="lead">Para una casa de 3 habitaciones que se vendió en ₡68 millones, nuestra neurona estima el precio multiplicando las habitaciones por el peso y sumando 25.</p>
+<div class="pair"><article><h3><label for="trialWeight">Prueba un peso distinto</label></h3>
+<p>Peso: <output id="trialValue" for="trialWeight"></output></p>
+<input id="trialWeight" type="range" min="5" max="25" value="5">
+<div class="actions"><button id="tryNear">Probar peso 14</button><button id="tryFar" class="secondary">Probar peso 25</button></div>
+<p id="trialMath" class="eq" aria-live="polite"></p>
+<p id="trialCompare"></p></article>
+<article><h3>Qué automatiza el entrenamiento</h3>
+<ol><li>La red hace una predicción con los pesos actuales.</li><li>Compara la predicción con el precio real y calcula la pérdida.</li><li>La <b>retropropagación</b> calcula, desde la salida hacia las capas anteriores, en qué dirección conviene cambiar cada peso para reducir la pérdida localmente.</li><li>El optimizador aplica los ajustes y la red vuelve a predecir.</li></ol></article></div>
+<p class="callout">Aquí cambias el peso a mano. En la <a href="#s4">simulación de una neurona</a> puedes observar los ajustes automáticos y la curva de pérdida de cinco viviendas.</p></section><section class="slide" id="s9" aria-labelledby="t9" hidden><header><span class="chapter">SIMULACIÓN</span><h2 id="t9" tabindex="-1">Laboratorio interactivo</h2></header>
+<div class="sim"><aside>
+<label for="area">Área <output id="areaVal"></output></label><input id="area" type="range" min="50" max="250" value="120" step="5">
+<label for="rooms">Habitaciones <output id="roomsVal"></output></label><input id="rooms" type="range" min="1" max="6" value="3">
+<label for="age">Antigüedad <output id="ageVal"></output></label><input id="age" type="range" min="0" max="40" value="10">
+<label for="actual">Precio real <output id="actualVal"></output></label><input id="actual" type="range" min="35" max="200" value="68">
+<div class="actions"><button id="train">Entrenar un paso</button><button id="reset" class="secondary">Reiniciar</button></div>
+</aside><div><canvas id="simnet" width="600" height="225" role="img" aria-label="Diagrama de tres entradas, dos neuronas ocultas y una salida con valores actualizados"></canvas>
+<div class="stats" aria-live="polite"><div><small>PREDICCIÓN · MILLONES CRC</small><b id="prediction"></b></div><div><small>PÉRDIDA CUADRÁTICA</small><b id="simloss"></b></div><div><small>PASOS</small><b id="steps"></b></div></div>
+<p id="detail" class="eq" aria-live="polite"></p>
+<canvas id="lossPlot" width="600" height="125" role="img" aria-label="Historial de pérdida para la vivienda seleccionada"></canvas>
+</div></div><p class="mini">Mueve un control y observa la propagación. Luego mantén la casa fija y entrena. Se actualizan todos los pesos y sesgos con descenso de gradiente sobre una sola casa. La tasa se ajusta a la escala del gradiente para limitar saltos. Al cambiar un control, el historial y el contador vuelven a cero y los pesos se conservan.</p></section><section class="slide" id="s10" aria-labelledby="t10" hidden><header><span class="chapter">PRÁCTICA GUIADA</span><h2 id="t10" tabindex="-1">Keras · Datos y arquitectura</h2></header>
+<p class="lead">Usa 1.200 ventas sintéticas. El modelo recibe cuatro características y devuelve un precio en millones de CRC.</p>
+<div class="pair"><article><h3>1. Cargar y separar</h3><p>Coloca <a href="viviendas.csv" download>viviendas.csv</a> junto a <a href="regresion_keras.py" download>regresion_keras.py</a>. Instala las dependencias con <code>python -m pip install tensorflow keras numpy</code> y ejecuta <code>python regresion_keras.py</code>.</p><p>Se mezclan las filas con semilla 42. Quedan 840 para entrenar, 180 para validar y 180 para probar. Las primeras cuatro columnas son X y la última es y.</p><h3>2. Normalizar</h3><p><code>adapt(x_train)</code> calcula media y varianza de cada entrada usando las filas de entrenamiento. La capa reutiliza esa escala en validación, prueba y predicción.</p></article><article><h3>3. Construir la red</h3><pre><code>scale = keras.layers.Normalization(axis=-1)
+scale.adapt(x_train)
+
+# 3. Definir dos capas ocultas ReLU y una salida lineal.
+model = keras.Sequential([
+    keras.Input(shape=(4,)),
+    scale,
+    keras.layers.Dense(32, activation=&quot;relu&quot;),
+    keras.layers.Dense(16, activation=&quot;relu&quot;),
+    keras.layers.Dense(1, activation=&quot;linear&quot;),
+])
+model.summary()</code></pre><p>Las capas de 32 y 16 neuronas usan ReLU. La única neurona final entrega un valor continuo. El ancho y la profundidad son hiperparámetros.</p></article></div></section><section class="slide" id="s11" aria-labelledby="t11" hidden><header><span class="chapter">PRÁCTICA GUIADA</span><h2 id="t11" tabindex="-1">Keras · Entrenar y validar</h2></header>
+<div class="pair"><article><h3>4. Configurar el aprendizaje</h3><pre><code>model.compile(
+    optimizer=keras.optimizers.Adam(learning_rate=.003),
+    loss=&quot;mse&quot;,
+    metrics=[
+        keras.metrics.MeanAbsoluteError(name=&quot;mae&quot;),
+        keras.metrics.RootMeanSquaredError(name=&quot;rmse&quot;),
+    ],
+)</code></pre><p>Adam ajusta los parámetros a partir de los gradientes. <a href="#s17">Compara Adam con otros optimizadores</a>. Se minimiza el MSE y se registran MAE y RMSE para interpretar los errores en millones de CRC.</p></article><article><h3>5. Entrenar por lotes</h3><pre><code>history = model.fit(
+    x_train, y_train, validation_data=(x_val, y_val),
+    epochs=150, batch_size=32, verbose=0,
+    callbacks=[keras.callbacks.EarlyStopping(
+        monitor=&quot;val_loss&quot;, patience=15, restore_best_weights=True,
+    )],
+)</code></pre><p>Cada lote de hasta 32 casas produce una actualización. Se observa <code>val_loss</code> al final de cada época. La parada temprana recupera los pesos de la mejor época de validación. <a href="#s18">Abre la simulación de EarlyStopping</a>.</p></article></div></section><section class="slide" id="s12" aria-labelledby="t12" hidden><header><span class="chapter">PRÁCTICA GUIADA</span><h2 id="t12" tabindex="-1">Keras · Evaluar y predecir</h2></header>
+<div class="pair"><article><h3>6. Comparar en prueba</h3><p><code>evaluate(x_test, y_test)</code> calcula las métricas sobre las 180 viviendas reservadas. La referencia usa un único precio para todas: la media de entrenamiento.</p><div id="kerasResult" class="callout">Corrida de referencia · Red: MAE 3,10 y RMSE 4,02. Media de entrenamiento: MAE 45,77 y RMSE 53,19. Todas las cifras están en millones de CRC.</div><p>Un MAE de 4 millones de CRC significa que la magnitud del error es de 4 millones en promedio. Revisa también los errores por segmento antes de usar la estimación en decisiones.</p></article><article><h3>7. Valorar una casa nueva</h3><pre><code>home = np.array([[120, 3, 10, 8]], dtype=&quot;float32&quot;)
+price = model.predict(home, verbose=0)[0, 0]</code></pre><p>La corrida de referencia estimó 88,24 millones de CRC. La entrada es una matriz de una fila y cuatro columnas. <code>[0, 0]</code> extrae la única predicción. La simulación manual y este modelo usan arquitecturas, características y pesos distintos.</p><h3>Exploración</h3><p>Cambia el área a 145 m² y conserva las demás entradas. Compara ambas estimaciones y explica por qué se trata de una comparación del modelo.</p></article></div></section><section class="slide" id="s13" aria-labelledby="t13" hidden><header><span class="chapter">PRÁCTICA GUIADA</span><h2 id="t13" tabindex="-1">Orange · Regresión sin escribir código</h2></header>
+<div class="orange-flow" aria-label="File pasa Data a Select Columns, que pasa Data a Test and Score. Neural Network y Linear Regression envían Learner a Test and Score."><div class="flow"><div><b>File</b></div><i>→</i><div><b>Select Columns</b></div><i>→</i><div><b>Test and Score</b></div></div><p class="signal">Neural Network + Linear Regression → <b>Learner</b> → Test and Score</p></div>
+<div class="pair"><article><h3>1. Definir datos y modelos</h3><ol><li>En <b>File</b>, abre <a href="viviendas.csv" download>viviendas.csv</a>.</li><li>En <b>Select Columns</b>, mueve <code>precio_millones_crc</code> a <b>Target</b> continuo y deja las otras cuatro columnas en <b>Features</b>.</li><li>En <b>Neural Network</b>, configura <code>32,16</code>, ReLU, Adam, L2 = 0,0001, hasta 1.500 iteraciones y entrenamiento replicable. Aplica los cambios.</li></ol></article><article><h3>2. Evaluar e inspeccionar</h3><ol><li>Conecta la salida <b>Data</b> de Select Columns y las salidas <b>Learner</b> de ambos modelos a <b>Test and Score</b>.</li><li>Selecciona validación cruzada de cinco pliegues. Compara MAE, RMSE y R² con la regresión lineal.</li><li>Conecta la salida <b>Predictions</b> de Test and Score a <b>Data Table</b> para contrastar valores reales y estimados por fila.</li></ol></article></div>
+<p class="mini">Orange aplica preprocesamiento por defecto en Neural Network. Sus resultados usan otro protocolo de evaluación que el ejemplo de Keras. <a href="https://orange3.readthedocs.io/projects/orange-visual-programming/en/latest/widgets/model/neuralnetwork.html">Neural Network</a> · <a href="https://orange3.readthedocs.io/projects/orange-visual-programming/en/latest/widgets/evaluate/testandscore.html">Test and Score</a></p></section><section class="slide" id="s14" aria-labelledby="t14" hidden><header><span class="chapter">EVALUACIÓN</span><h2 id="t14" tabindex="-1">Prueba corta II</h2></header>
+<p class="lead">Entrena una red neuronal de regresión en Keras que estime la duración de una entrega antes de despacharla.</p>
+<div class="pair"><article><h3>Consigna</h3><ol><li>Descarga <a href="entregas.csv" download>entregas.csv</a>. Identifica cinco entradas y el objetivo continuo <code>minutos_reales</code>. Separa entrenamiento, validación y prueba con semilla registrada.</li><li>Normaliza con entrenamiento. Diseña dos capas ocultas y una salida escalar. Justifica la activación de salida, la pérdida y el optimizador.</li><li>Entrena y grafica la pérdida de entrenamiento y validación. Compara MAE y RMSE en prueba con una referencia calculada en entrenamiento.</li><li>Estima el tiempo de una entrega nueva: 18 km, 3 paradas, tráfico 4 de 5, lluvia prevista y 12 kg. Explica el resultado y una limitación para usarlo operativamente.</li></ol></article><article><h3>Rúbrica · 20 puntos</h3><table><thead><tr><th scope="col">Criterio</th><th scope="col">Puntos</th></tr></thead><tbody><tr><td>Datos, partición y ausencia de fuga</td><td>5</td></tr><tr><td>Arquitectura, pérdida y justificación</td><td>5</td></tr><tr><td>Curvas, métricas y referencia</td><td>6</td></tr><tr><td>Predicción e interpretación</td><td>4</td></tr></tbody></table><p>Entrega un notebook ejecutable, la gráfica y una conclusión breve. Reporta errores en minutos y distingue los datos sintéticos de una evaluación operativa real.</p></article></div></section><section class="slide" id="s15" aria-labelledby="t15" hidden><header><span class="chapter">RECURSOS</span><h2 id="t15" tabindex="-1">Materiales de clase</h2></header>
+<div class="pair"><article><h3>Archivos de trabajo</h3><ul class="resources"><li><a href="regresion_keras.py" download>Script ejecutable de Keras</a></li><li><a href="regresion_viviendas.ipynb" download>Notebook de regresión de viviendas</a></li><li><a href="early_stopping.ipynb" download>Notebook de EarlyStopping</a></li><li><a href="viviendas.csv" download>Viviendas · 1.200 registros</a></li><li><a href="entregas.csv" download>Entregas · 1.200 registros</a></li></ul></article><article><h3>Documentación</h3><ul class="resources"><li><a href="https://keras.io/guides/sequential_model/">Keras · Sequential</a></li><li><a href="https://keras.io/api/layers/preprocessing_layers/numerical/normalization/">Keras · Normalization</a></li><li><a href="https://keras.io/api/callbacks/early_stopping/">Keras · EarlyStopping</a></li><li><a href="https://orange3.readthedocs.io/projects/orange-visual-programming/en/latest/widgets/data/selectcolumns.html">Orange · Select Columns</a></li></ul></article></div><p class="callout">Para cerrar la clase, explica qué cambia al modificar una entrada, por qué la pérdida puede subir y cómo sabrías si el modelo generaliza.</p></section><section class="slide" id="s16" aria-labelledby="t16" hidden><header><span class="chapter">PRÁCTICA GRUPAL</span><h2 id="t16" tabindex="-1">Práctica grupal · Buscar datos y aplicar regresión</h2></header>
+<p class="lead">En equipos de 3 a 4, encuentren un conjunto de datos público y entrenen una red neuronal para predecir una variable numérica.</p>
+<div class="pair"><article><h3>1. Elegir y justificar los datos</h3>
+<ol><li>Busquen un dataset con enlace de origen, licencia o condiciones de uso y una variable objetivo continua con unidad clara. Expliquen qué representa una fila.</li><li>Formulen una pregunta de negocio. ¿Qué quieren estimar, quién usaría ese valor y qué decisión tomaría?</li><li>Identifiquen las entradas disponibles al momento de predecir. Excluyan columnas que revelen el resultado o se conozcan después.</li></ol></article>
+<article><h3>2. Entrenar, comparar y explicar</h3>
+<ol><li>Separen entrenamiento, validación y prueba. Si importa el tiempo, reserven los registros más recientes para prueba. Ajusten la normalización solo con entrenamiento.</li><li>Entrenen una red con salida numérica en Keras u Orange y compárenla con una referencia simple, como la media de entrenamiento. En Orange pueden usar validación cruzada para comparar configuraciones antes de usar la prueba reservada.</li><li>Reporten MAE y RMSE con sus unidades. Elijan un caso de prueba y muestren su valor real, su predicción, la diferencia y su interpretación.</li></ol></article></div>
+<p class="callout"><b>Entrega grupal.</b> Enlace al dataset, notebook de Keras o flujo de Orange, y una página con la pregunta, las métricas, el caso de prueba y una limitación. Cada integrante explica una decisión durante la puesta en común.</p></section><section class="slide" id="s17" aria-labelledby="t17" hidden><header><span class="chapter">PRÁCTICA GUIADA</span><h2 id="t17" tabindex="-1">¿Qué optimizador conviene probar?</h2></header>
+<p class="lead">La pérdida indica cuánto se equivocó la red. El optimizador decide cómo ajustar el peso y el sesgo para intentar reducirla.</p>
+<div class="pair"><article><h3>Primeras opciones para viviendas</h3>
+<p><b>SGD.</b> Aplica una regla de ajuste directa con una tasa de aprendizaje elegida. Úsalo como referencia sencilla o si quieres controlar de forma explícita el tamaño de los pasos. Una tasa alta puede hacer que la pérdida oscile o crezca. Una tasa baja puede exigir más épocas. <a href="https://keras.io/api/optimizers/sgd/">Keras · SGD</a></p>
+<p><b>Adam.</b> Usa el historial reciente de la dirección y del tamaño de los ajustes para adaptar el paso de cada parámetro. Es un buen primer intento en esta red de viviendas. Requiere más memoria que SGD sin impulso y una caída rápida de la pérdida de entrenamiento puede coexistir con un error alto en validación. <a href="https://keras.io/api/optimizers/adam/">Keras · Adam</a></p>
+</article><article><h3>Otras opciones</h3>
+<p><b>RMSprop.</b> Reduce el tamaño del paso donde los ajustes recientes han sido grandes. Pruébalo cuando los parámetros necesitan pasos de tamaños distintos. También requiere ajustar la tasa inicial y no aporta una ventaja automática sobre Adam. <a href="https://keras.io/api/optimizers/rmsprop/">Keras · RMSprop</a></p>
+<p><b>Adagrad.</b> Da relativamente más margen a parámetros que se actualizan pocas veces, como los asociados con palabras poco frecuentes. En un entrenamiento largo, los pasos pueden acabar siendo demasiado pequeños. Tiene menos atractivo como primera prueba en nuestro ejemplo de cuatro entradas numéricas densas. <a href="https://keras.io/api/optimizers/adagrad/">Keras · Adagrad</a></p>
+</article></div>
+<p class="callout"><b>Experimento en Keras.</b> Compara <code>Adam(learning_rate=0.003)</code> con <code>SGD(learning_rate=0.0001)</code> como puntos de partida. Reinicia la red con la misma semilla y conserva la partición, la normalización, el lote y el presupuesto de épocas. Prueba varias tasas para cada opción si es necesario. Elige con el MAE de validación y usa la prueba reservada para evaluar el modelo elegido.</p></section><section class="slide" id="s18" aria-labelledby="t18" hidden><header><span class="chapter">RECURSOS</span><h2 id="t18" tabindex="-1">EarlyStopping en acción</h2></header>
+<p class="lead">Observa la pérdida de validación. Cada nuevo mínimo reinicia el contador de espera.</p>
+<div class="sim one"><aside><label for="stopPatience">Épocas de paciencia</label>
+<select id="stopPatience"><option value="2">2</option><option value="5">5</option><option value="15" selected>15 · Ejemplo de Keras</option></select>
+<div class="actions"><button id="stopStep">Avanzar 1 época</button><button id="stopRun">Ejecutar hasta la parada</button><button id="stopReset" class="secondary">Reiniciar</button></div>
+<p class="mini">La secuencia es didáctica. Se recuperan los pesos de la época con menor pérdida de validación.</p>
+<p><a href="early_stopping.ipynb" download>Notebook de EarlyStopping</a></p></aside>
+<div><p id="stopStats"></p><canvas id="stopPlot" width="740" height="280" role="img" aria-label="Pérdida de validación por época" aria-describedby="stopStatus"></canvas>
+<p id="stopStatus" class="callout" aria-live="polite"></p></div></div></section></main>
+<nav class="nav" aria-label="Navegación de la presentación"><div><button id="prev" class="secondary">← Anterior</button><button id="next">Siguiente →</button></div><div><progress id="progress" aria-label="Progreso"></progress><span id="count" aria-live="polite"></span></div></nav>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const slides = [...document.querySelectorAll('.slide')];
+let current = 0;
+function show(index, focus = true) {
+  current = Math.max(0, Math.min(slides.length - 1, index));
+  slides.forEach((slide, i) => { slide.hidden = i !== current; });
+  byId('index').value = current;
+  byId('prev').disabled = current === 0;
+  byId('next').disabled = current === slides.length - 1;
+  byId('progress').max = slides.length;
+  byId('progress').value = current + 1;
+  byId('count').textContent = (current + 1) + ' / ' + slides.length;
+  if (location.hash !== '#s' + (current + 1)) history.replaceState(null, '', '#s' + (current + 1));
+  if (focus) {
+    slides[current].querySelector('h1,h2').focus({preventScroll:true});
+    window.scrollTo(0,0);
+  }
+}
+function hashIndex() {
+  const match = /^#s(\d+)$/.exec(location.hash);
+  return match ? Number(match[1]) - 1 : 0;
+}
+byId('index').addEventListener('change', event => show(Number(event.target.value)));
+byId('prev').addEventListener('click', () => show(current - 1));
+byId('next').addEventListener('click', () => show(current + 1));
+window.addEventListener('hashchange', () => show(hashIndex()));
+document.addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,select,textarea,button,a,[contenteditable]')) return;
+  const destinations = {ArrowLeft:current-1,ArrowRight:current+1,Home:0,End:slides.length-1};
+  if (Object.hasOwn(destinations,event.key)) {
+    event.preventDefault();
+    show(destinations[event.key]);
+  }
+});
+show(hashIndex(),false);
+
+const format = (value, digits=2) => new Intl.NumberFormat('es-CR', {
+  minimumFractionDigits:digits,maximumFractionDigits:digits,
+}).format(value);
+const initial = () => ({w:[[.7,.2,-.3],[.3,-.1,.4]], b:[.1,-.2], v:[28,12], c:24});
+const controls = ['area','rooms','age','actual'].map(byId);
+let parameters = initial();
+let steps = 0;
+let losses = [];
+
+function forward() {
+  const [area,rooms,age,actual] = controls.map(input => input.valueAsNumber);
+  const x = [area/100,rooms,age/10];
+  const z = parameters.w.map((row,j) => row.reduce((sum,w,i) => sum+w*x[i],parameters.b[j]));
+  const h = z.map(value => Math.max(0,value));
+  const prediction = h.reduce((sum,value,j) => sum+value*parameters.v[j],parameters.c);
+  return {x,z,h,prediction,error:prediction-actual};
+}
+function line(ctx,x,y,x2,y2,color,width=1) {
+  ctx.beginPath(); ctx.strokeStyle=color; ctx.lineWidth=width;
+  ctx.moveTo(x,y); ctx.lineTo(x2,y2); ctx.stroke();
+}
+function label(ctx,value,x,y,color,size=16,align='center') {
+  ctx.fillStyle=color; ctx.font='600 '+size+'px Segoe UI, system-ui';
+  ctx.textAlign=align; ctx.textBaseline='middle'; ctx.fillText(value,x,y);
+}
+function drawNetwork(canvas, layers, compact) {
+  const ctx = canvas.getContext('2d');
+  const {width,height} = canvas;
+  const radius = compact ? 23 : 34;
+  const colors = ['#75ead5','#f6f2e9','#d8fa78'];
+  const coords = layers.map((layer,j) => layer.map((value,i) => ({
+    x:width*(.17+.33*j),y:height*(compact ? .20 : .04) + height*(compact ? .79 : .92)*(i+1)/(layer.length+1),value,
+  })));
+  ctx.clearRect(0,0,width,height);
+  if (compact) ['ENTRADAS','OCULTA · ReLU','SALIDA LINEAL'].forEach((value,i) =>
+    label(ctx,value,coords[i][0].x,22,colors[i],14));
+  for (let j=0;j<coords.length-1;j++) {
+    coords[j].forEach(a => coords[j+1].forEach(b => {
+      line(ctx,a.x,a.y,b.x,b.y,j===0?'#457e7a':'#788c5b',compact?1.6:2.4);
+      const angle=Math.atan2(b.y-a.y,b.x-a.x);
+      const endX=b.x-Math.cos(angle)*(radius+5);
+      const endY=b.y-Math.sin(angle)*(radius+5);
+      for (const offset of [-.55,.55]) {
+        line(ctx,endX,endY,endX-Math.cos(angle+offset)*8,endY-Math.sin(angle+offset)*8,colors[j],1.5);
+      }
+    }));
+  }
+  coords.forEach((layer,j) => layer.forEach(({x,y,value}) => {
+    ctx.beginPath(); ctx.arc(x,y,radius,0,Math.PI*2);
+    ctx.fillStyle=j===2?'#263a28':'#152933'; ctx.fill();
+    ctx.strokeStyle=colors[j]; ctx.lineWidth=2; ctx.stroke();
+    label(ctx,value,x,y,colors[j],compact?13:21);
+  }));
+}
+drawNetwork(byId('covernet'),[['m²','Hab.','Años'],['h₁','h₂'],['ŷ']],false);
+const activations={relu:x=>Math.max(0,x),sigmoid:x=>1/(1+Math.exp(-x)),tanh:Math.tanh,linear:x=>x};
+document.querySelectorAll('[data-act]').forEach(canvas => {
+  const ctx=canvas.getContext('2d');
+  const xMap=x=>120+28*x;
+  const yMap=y=>82-16*y;
+  line(ctx,10,82,230,82,'#607779'); line(ctx,120,10,120,138,'#607779');
+  label(ctx,'z',224,97,'#b5c5c9',12);
+  label(ctx,'f(z)',137,14,'#b5c5c9',12);
+  ctx.beginPath();
+  for (let i=0;i<=200;i++) {
+    const x=-3.8+i*7.6/200;
+    const y=yMap(activations[canvas.dataset.act](x));
+    if(i===0) ctx.moveTo(xMap(x),y); else ctx.lineTo(xMap(x),y);
+  }
+  ctx.strokeStyle='#d8fa78'; ctx.lineWidth=3.5; ctx.stroke();
+});
+function drawLoss() {
+  const canvas=byId('lossPlot');
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const last=losses.at(-1);
+  const max=Math.max(1,...losses);
+  const x=i=>54+520*i/Math.max(1,losses.length-1);
+  const y=loss=>95-60*loss/max;
+  label(ctx,'Pérdida por paso',54,15,'#b5c5c9',13,'left');
+  line(ctx,54,34,54,95,'#607779'); line(ctx,54,95,574,95,'#607779');
+  label(ctx,format(max,1),48,36,'#b5c5c9',11,'right');
+  label(ctx,'0',48,95,'#b5c5c9',11,'right');
+  label(ctx,String(steps-losses.length+1),54,111,'#b5c5c9',11);
+  if(losses.length>1) label(ctx,String(steps),574,111,'#b5c5c9',11);
+  losses.slice(1).forEach((loss,i)=>line(ctx,x(i),y(losses[i]),x(i+1),y(loss),'#75ead5',2.5));
+  ctx.beginPath();ctx.arc(x(losses.length-1),y(last),4,0,Math.PI*2);ctx.fillStyle='#d8fa78';ctx.fill();
+  canvas.setAttribute('aria-label','Historial de pérdida. Último valor: '+format(last,4));
+}
+function render(resetHistory=false) {
+  const {x,h,z,prediction,error}=forward();
+  const loss=error**2;
+  if (resetHistory) { steps=0; losses=[]; }
+  losses.push(loss);
+  if (losses.length>60) losses.shift();
+  const suffix=[' m²','',' años',' M CRC'];
+  controls.forEach((input,i)=>{byId(input.id+'Val').textContent=input.value+suffix[i];});
+  byId('prediction').textContent=format(prediction);
+  byId('simloss').textContent=format(loss,4);
+  byId('steps').textContent=steps;
+  byId('detail').textContent='z₁ = '+format(z[0])+' · z₂ = '+format(z[1])+' | ŷ = '+format(parameters.v[0])+'×'+format(h[0])+' + '+format(parameters.v[1])+'×'+format(h[1])+' + '+format(parameters.c)+' | ŷ − y = '+format(error);
+  drawNetwork(byId('simnet'),[x.map(n=>format(n,1)),h.map(n=>format(n)),[format(prediction,1)]],true);
+  drawLoss();
+}
+byId('train').addEventListener('click',()=>{
+  const {x,z,h,error}=forward();
+  const gradient=2*error;
+  const hidden=parameters.v.map((v,j)=>gradient*v*Number(z[j]>0));
+  // Una tasa escalada por norma limita el salto cuando las entradas son grandes.
+  const normSquared=1+h.reduce((sum,value)=>sum+value**2,0)
+    + parameters.v.reduce((sum,v,j)=>sum+(z[j]>0?v*v:0),0)
+    * (1+x.reduce((sum,value)=>sum+value**2,0));
+  const rate=Math.min(.001,.2/normSquared);
+  parameters={
+    w:parameters.w.map((row,j)=>row.map((w,i)=>w-rate*hidden[j]*x[i])),
+    b:parameters.b.map((b,j)=>b-rate*hidden[j]),
+    v:parameters.v.map((v,j)=>v-rate*gradient*h[j]),
+    c:parameters.c-rate*gradient,
+  };
+  steps++; render();
+});
+controls.forEach(input=>input.addEventListener('input',()=>render(true)));
+byId('reset').addEventListener('click',()=>{
+  controls.forEach(input=>{input.value=input.defaultValue;});
+  parameters=initial();
+  render(true);
+});
+render(true);
+const onePrices=[42,55,68,80,95];
+let oneWeight=5, oneBias=25, oneHistory=[], oneEpochWeights=[], oneTimer=null;
+const onePrediction=x=>oneWeight*x+oneBias;
+function oneErrors() {
+  return onePrices.map((actual,i)=>(onePrediction(i+1)-actual)**2);
+}
+function drawOnePlot() {
+  const canvas=byId('onePlot'), ctx=canvas.getContext('2d');
+  const initial=oneHistory[0], last=oneHistory.at(-1), epoch=oneHistory.length-1;
+  const left=77, right=715, top=35, bottom=150, horizon=Math.max(100,epoch);
+  const plotX=i=>left+(right-left)*i/horizon;
+  const plotY=mse=>bottom-(bottom-top)*mse/initial;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  label(ctx,'MSE de entrenamiento · (millones CRC)²',left,14,'#75ead5',15,'left');
+  for (const fraction of [0,.25,.5,.75,1]) {
+    const y=plotY(initial*fraction);
+    line(ctx,left,y,right,y,'#32464b');
+    label(ctx,format(initial*fraction,0),left-12,y,'#b5c5c9',13,'right');
+  }
+  for (const position of [0,.25,.5,.75,1]) {
+    const step=Math.round(horizon*position);
+    label(ctx,String(step),plotX(step),166,'#b5c5c9',13);
+  }
+  label(ctx,'Época',(left+right)/2,182,'#b5c5c9',13);
+  oneHistory.slice(1).forEach((mse,i)=>line(ctx,plotX(i),plotY(oneHistory[i]),plotX(i+1),plotY(mse),'#75ead5',3));
+  ctx.beginPath();ctx.arc(plotX(epoch),plotY(last),5,0,Math.PI*2);ctx.fillStyle='#d8fa78';ctx.fill();
+  canvas.setAttribute('aria-label','MSE por época. Inicial: '+format(initial)+'. Época '+epoch+': '+format(last));
+}
+function drawEpochComparison(rooms, actual) {
+  const canvas = byId('oneEpochPlot');
+  const ctx = canvas.getContext('2d');
+  const prices = oneEpochWeights.map(({weight,bias}) => rooms * weight + bias);
+  const errors = prices.map(price => Math.abs(price - actual));
+  const epoch = prices.length - 1;
+  const horizon = Math.max(10, epoch);
+  const priceMax = 10 * Math.ceil(Math.max(actual, ...prices) / 10);
+  const errorMax = 10 * Math.ceil(Math.max(1, ...errors) / 10);
+  const left = 58, right = 732;
+  const x = step => left + (right - left) * step / horizon;
+  const priceY = value => 104 - 76 * value / priceMax;
+  const errorY = value => 219 - 72 * value / errorMax;
+  const aqua = '#75ead5', lime = '#d8fa78', peach = '#ffbf9b', muted = '#b5c5c9';
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for (const {title,max,y} of [
+    {title:'Precio · millones de CRC',max:priceMax,y:priceY},
+    {title:'Error absoluto · millones de CRC',max:errorMax,y:errorY},
+  ]) {
+    label(ctx,title,left,y(max)-15,muted,17,'left');
+    for (const value of [0,max/2,max]) {
+      line(ctx,left,y(value),right,y(value),'#32464b');
+      label(ctx,format(value,0),left-10,y(value),muted,14,'right');
+    }
+  }
+  ctx.setLineDash([7,5]);
+  line(ctx,left,priceY(actual),right,priceY(actual),aqua,2);
+  ctx.setLineDash([]);
+  for (const {values,y,color} of [{values:prices,y:priceY,color:lime},{values:errors,y:errorY,color:peach}]) {
+    values.slice(1).forEach((value,i)=>line(ctx,x(i),y(values[i]),x(i+1),y(value),color,2.5));
+    ctx.beginPath(); ctx.arc(x(epoch),y(values.at(-1)),4,0,Math.PI*2);
+    ctx.fillStyle=color; ctx.fill();
+  }
+  for (let i=0;i<=5;i++) {
+    const step=Math.round(horizon*i/5);
+    label(ctx,String(step),x(step),233,muted,14);
+  }
+  label(ctx,'Época',(left+right)/2,252,muted,15);
+  byId('oneEpochSummary').textContent = 'Precio real: '+format(actual)+' millones de CRC. '
+    + 'Época 0: predicción '+format(prices[0])+' y error '+format(errors[0])+'. '
+    + (epoch ? 'Época '+epoch+': predicción '+format(prices.at(-1))+' y error '+format(errors.at(-1))+'.' : 'Avanza una época para empezar a trazar las curvas.');
+}
+const inspectEpoch = byId('inspectEpoch');
+function renderEpochSteps() {
+  const epoch = inspectEpoch.valueAsNumber;
+  const rooms = Number(byId('homeChoice').value)+1;
+  const actual = onePrices[rooms-1];
+  const current = oneEpochWeights[epoch];
+  const f = value => format(value,4);
+  const prediction = current.weight*rooms+current.bias;
+  const error = prediction-actual;
+  const steps = [];
+  if (epoch > 0) {
+    const previous = oneEpochWeights[epoch-1];
+    const adjustment = oneAdjustments(previous.weight,previous.bias);
+    steps.push(
+      'Ajustes: 0,02 × '+f(adjustment.weightTotal)+' para el peso y 0,02 × '+f(adjustment.biasTotal)+' para el sesgo.',
+      'Peso: '+f(previous.weight)+' + ('+f(adjustment.weight)+') = '+f(current.weight)+'.',
+      'Sesgo: '+f(previous.bias)+' + ('+f(adjustment.bias)+') = '+f(current.bias)+'.',
+    );
+  } else {
+    steps.push('Valores iniciales: peso '+f(current.weight)+' y sesgo '+f(current.bias)+'.');
+  }
+  steps.push(
+    'Predicción = '+rooms+' × '+f(current.weight)+' + '+f(current.bias)+' ≈ '+f(prediction)+' millones de CRC.',
+    'Error = predicción − precio real ≈ '+f(prediction)+' − '+format(actual,0)+' = '+f(error)+' millones de CRC.',
+    'Error cuadrático = error × error ≈ '+f(error)+' × ('+f(error)+') = '+f(error**2)+'.',
+  );
+  byId('inspectEpochVal').value=String(epoch);
+  byId('epochSteps').replaceChildren(...steps.map(step=>{
+    const item=document.createElement('li');
+    item.textContent=step;
+    return item;
+  }));
+}
+inspectEpoch.addEventListener('input',renderEpochSteps);
+function renderOne() {
+  const selected=Number(byId('homeChoice').value), rooms=selected+1;
+  const prediction=onePrediction(rooms), actual=onePrices[selected], residue=prediction-actual;
+  byId('oneX').textContent=rooms+(rooms===1?' habitación':' habitaciones');
+  byId('oneY').textContent=format(prediction)+' M CRC';
+  byId('oneReal').textContent=format(actual);
+  byId('onePred').textContent=format(prediction);
+  // Las dos barras comparten una escala fija de 0 a 110 millones de CRC.
+  byId('oneRealBar').style.width=actual/110*100+'%';
+  byId('onePredBar').style.width=prediction/110*100+'%';
+  const roundedGap=Math.round(Math.abs(residue)*100)/100;
+  byId('oneGap').textContent=roundedGap===0
+    ? 'La salida coincide con el precio real a dos decimales.'
+    : 'La salida está '+format(roundedGap)+' millones de CRC '+(residue<0?'por debajo':'por encima')+' del precio real.';
+
+  byId('oneEpoch').textContent=oneHistory.length-1;
+  byId('oneMath').textContent='ŷ = '+format(oneWeight)+' × '+rooms+' + '+format(oneBias)+' ≈ '+format(prediction)
+    +' | Error = '+format(prediction)+' − '+format(actual)+' = '+format(residue)+' | Error² ≈ '+format(residue**2);
+  byId('oneBatch').textContent='MSE ≈ ('+oneErrors().map(n=>format(n)).join(' + ')+') ÷ 5 = '+format(oneHistory.at(-1));
+  renderEpochSteps();
+  drawEpochComparison(rooms, actual);
+  drawOnePlot();
+}
+function trackOne() {
+  const errors=oneErrors();
+  const follow = inspectEpoch.value === inspectEpoch.max || oneEpochWeights.length === 0;
+  oneEpochWeights.push({weight:oneWeight,bias:oneBias});
+  inspectEpoch.max=oneEpochWeights.length-1;
+  inspectEpoch.disabled=oneEpochWeights.length===1;
+  if (follow) inspectEpoch.value=inspectEpoch.max;
+  oneHistory.push(errors.reduce((sum,error)=>sum+error,0)/errors.length);
+  renderOne();
+}
+function oneAdjustments(weight,bias) {
+  const differences=onePrices.map((actual,i)=>actual-(weight*(i+1)+bias));
+  const factor=.05*2/differences.length;
+  const weightTotal=differences.reduce((sum,difference,i)=>sum+(i+1)*difference,0);
+  const biasTotal=differences.reduce((sum,difference)=>sum+difference,0);
+  return {weight:factor*weightTotal,bias:factor*biasTotal,weightTotal,biasTotal};
+}
+function oneEpoch() {
+  const adjustment=oneAdjustments(oneWeight,oneBias);
+  oneWeight+=adjustment.weight;
+  oneBias+=adjustment.bias;
+  trackOne();
+}
+function stopOne() {
+  clearInterval(oneTimer);
+  oneTimer=null;
+  byId('oneRun').textContent='Entrenar 100 épocas';
+  byId('oneStep').disabled=false;
+}
+byId('homeChoice').addEventListener('change',renderOne);
+byId('oneStep').addEventListener('click',oneEpoch);
+byId('oneRun').addEventListener('click',()=>{
+  if(oneTimer!==null){stopOne();return;}
+  let remaining=100;
+  byId('oneRun').textContent='Pausar';
+  byId('oneStep').disabled=true;
+  oneTimer=setInterval(()=>{
+    oneEpoch();
+    if(--remaining===0)stopOne();
+  },35);
+});
+byId('oneReset').addEventListener('click',()=>{
+  stopOne();
+  oneWeight=5; oneBias=25; oneHistory=[]; oneEpochWeights=[];
+  byId('homeChoice').value='2';
+  trackOne();
+});
+trackOne();
+
+const lossHomes = [{id:'lossA', actual:68}, {id:'lossB', actual:80}];
+function renderLossArithmetic() {
+  const squared = [];
+  const absolute = [];
+  for (const {id, actual} of lossHomes) {
+    const prediction = byId(id).valueAsNumber;
+    const error = prediction - actual;
+    squared.push(error ** 2);
+    absolute.push(Math.abs(error));
+    byId(id+'Val').value = String(prediction);
+    byId(id+'Math').textContent = prediction+' − '+actual+' = '+error+' → ('+error+')² = '+error**2;
+  }
+  const mse = (squared[0]+squared[1])/2;
+  byId('lossMean').textContent = 'MSE = ('+squared.join(' + ')+') ÷ 2 = '+format(mse)+' (millones de CRC)²';
+  byId('lossAlternatives').textContent = 'MAE = promedio de los errores sin signo = '+format((absolute[0]+absolute[1])/2)+' millones de CRC. RMSE = raíz cuadrada del MSE = '+format(Math.sqrt(mse))+' millones de CRC.';
+}
+for (const {id} of lossHomes) byId(id).addEventListener('input',renderLossArithmetic);
+renderLossArithmetic();
+
+const trialWeight = byId('trialWeight');
+function renderTrial() {
+  const weight = trialWeight.valueAsNumber;
+  const prediction = 3 * weight + 25;
+  const error = prediction - 68;
+  const loss = error ** 2;
+  byId('trialValue').value = String(weight);
+  byId('trialMath').textContent = 'Predicción: 3 × '+weight+' + 25 = '+prediction+' millones. Pérdida: ('+prediction+' − 68)² = '+loss+'.';
+  byId('trialCompare').textContent = loss < 784
+    ? 'La pérdida bajó frente a la inicial (784).'
+    : loss > 784 ? 'La pérdida subió frente a la inicial (784).'
+    : 'La pérdida es igual a la inicial (784).';
+}
+trialWeight.addEventListener('input',renderTrial);
+for (const [id,weight] of [['tryNear',14],['tryFar',25]]) {
+  byId(id).addEventListener('click',()=>{
+    trialWeight.value=weight;
+    renderTrial();
+  });
+}
+renderTrial();
+const validationLoss = [15,11,8,8.4,8.1,6.6,7,7.2,6.9,7.1,7.4,7,7.3,7.5,7.2,7.6,7.5,7.4,7.6,7.7,7.5,7.8];
+let stopEpoch=0, bestEpoch=0, waiting=0, stopped=false;
+const patience = () => Number(byId('stopPatience').value);
+function drawStopping() {
+  const canvas=byId('stopPlot'), ctx=canvas.getContext('2d');
+  const x=epoch=>61+(epoch-1)*650/(validationLoss.length-1);
+  const y=loss=>224-loss*12;
+  ctx.clearRect(0,0,740,280);
+  label(ctx,'Pérdida de validación',61,16,'#b5c5c9',19,'left');
+  [0,4,8,12,16].forEach(loss=>{
+    line(ctx,61,y(loss),711,y(loss),'#32464b');
+    label(ctx,String(loss),46,y(loss),'#b5c5c9',16,'right');
+  });
+  [1,6,11,16,21].forEach(epoch=>label(ctx,String(epoch),x(epoch),242,'#b5c5c9',16));
+  label(ctx,'Época',386,265,'#b5c5c9',16);
+  for(let epoch=2;epoch<=stopEpoch;epoch++) {
+    line(ctx,x(epoch-1),y(validationLoss[epoch-2]),x(epoch),y(validationLoss[epoch-1]),'#75ead5',3);
+  }
+  function marker(epoch,color,title,align) {
+    const top=y(validationLoss[epoch-1]);
+    line(ctx,x(epoch),top,x(epoch),224,color,1.5);
+    ctx.beginPath();ctx.arc(x(epoch),top,5,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+    label(ctx,title,x(epoch)+(align==='left'?8:-8),top-15,color,16,align);
+  }
+  if(bestEpoch) marker(bestEpoch,'#d8fa78','Mejor · '+bestEpoch,'left');
+  if(stopped) marker(stopEpoch,'#ffbf9b','Parada · '+stopEpoch,'right');
+}
+function renderStopping() {
+  byId('stopStats').textContent=stopEpoch
+    ? 'Época '+stopEpoch+' · Pérdida '+format(validationLoss[stopEpoch-1],1)+' · Sin mejorar '+waiting+' de '+patience()
+    : 'Avanza una época para comparar las pérdidas.';
+  byId('stopStatus').textContent=stopped
+    ? 'Se detiene en la época '+stopEpoch+'. Recupera los pesos de la época '+bestEpoch+' (pérdida '+format(validationLoss[bestEpoch-1],1)+').'
+    : bestEpoch ? 'Mejor resultado hasta ahora: época '+bestEpoch+' con pérdida '+format(validationLoss[bestEpoch-1],1)+'.'
+    : 'La primera época establece el valor de referencia.';
+  for(const id of ['stopStep','stopRun']) byId(id).disabled=stopped;
+  drawStopping();
+}
+function stepStopping() {
+  stopEpoch++;
+  if(!bestEpoch || validationLoss[stopEpoch-1]<validationLoss[bestEpoch-1]) {
+    bestEpoch=stopEpoch; waiting=0;
+  } else { waiting++; }
+  stopped=waiting>=patience();
+}
+byId('stopStep').addEventListener('click',()=>{stepStopping();renderStopping();});
+byId('stopRun').addEventListener('click',()=>{while(!stopped)stepStopping();renderStopping();});
+function resetStopping() {
+  stopEpoch=0; bestEpoch=0; waiting=0; stopped=false; renderStopping();
+}
+byId('stopReset').addEventListener('click',resetStopping);
+byId('stopPatience').addEventListener('change',resetStopping);
+renderStopping();
+</script>
+</body>
+</html>
+
+
+
+
+
